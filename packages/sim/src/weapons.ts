@@ -2,6 +2,8 @@
 
 import { WEAPONS, WEAPON_TYPES } from "./data/generated.js";
 
+export { WEAPON_TYPES };
+
 export const SHOT_NORMAL = 0;
 export const SHOT_TYPE1 = 1;
 export const SHOT_STEERABLE = 2;

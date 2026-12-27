@@ -12,4 +12,5 @@ export * from "./checksum.js";
 export * from "./mapgen.js";
 export * from "./level-random.js";
 export * from "./worm-hit.js";
-export { OPENLIERO_WEAPONS, WEAPON_COUNT, weaponById } from "./weapons.js";
+export { OPENLIERO_WEAPONS, WEAPON_COUNT, weaponById, WEAPON_TYPES } from "./weapons.js";
+export * from "./match-result.js";

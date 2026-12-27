@@ -1,13 +1,16 @@
 # Liero TS
 
-Web-first Liero / LieroX-style real-time worms game. This repository starts with a **deterministic simulation core** and a **local browser preview** — no lobby, login, or networking yet.
+Web-first Liero / LieroX-style real-time worms game: **deterministic simulation**, **local keyboard sandbox**, and a **thin online lobby** (guest names, weapon pick, WebSocket input relay).
 
 ## Structure
 
 | Package | Role |
 |---------|------|
 | `@liero/sim` | 70 Hz fixed-tick simulation (DOM-free, rollback-ready snapshots) |
-| `@liero/client` | Vite + Canvas 2D local sandbox (1–2 players on keyboard) |
+| `@liero/protocol` | Lobby/match JSON messages and shared constants |
+| `@liero/lobby` | In-memory room registry, match tick relay |
+| `@liero/server` | Local WebSocket dev server (`ws://localhost:8787`) |
+| `@liero/client` | Vite + Canvas 2D client (online lobby + local sandbox) |
 
 ## Requirements
 
@@ -18,10 +21,15 @@ Web-first Liero / LieroX-style real-time worms game. This repository starts with
 ```bash
 npm install
 npm run test
-npm run dev
+npm run dev:lobby   # terminal 1 — lobby WebSocket
+npm run dev         # terminal 2 — http://localhost:5173
 ```
 
-Open the URL Vite prints (default `http://localhost:5173`).
+**Online:** open two browsers, create/join a room, pick 5 weapons, ready, start.
+
+**Local sandbox (offline):** `http://localhost:5173/sandbox.html` — same 2-player keyboard demo as before.
+
+Hosting notes: [docs/DEPLOY.md](docs/DEPLOY.md).
 
 ### Controls
 
