@@ -51,6 +51,6 @@ export const C = {
 
 export const MAX_WORMS = 16;
 export const NUM_WEAPON_SLOTS = 5;
-export const MAX_WOBJECTS = 200;
-export const MAX_SOBJECTS = 100;
+export const MAX_WOBJECTS = 600;
+export const MAX_SOBJECTS = 700;
 export const MAX_NOBJECTS = 300;

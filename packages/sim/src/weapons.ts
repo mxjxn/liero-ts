@@ -1,133 +1,43 @@
-/** Default weapon loadout definitions (mod-ready later). */
+/** Weapon definitions imported from OpenLiero TC (see data/generated.ts). */
 
+import { WEAPONS, WEAPON_TYPES } from "./data/generated.js";
+
+export const SHOT_NORMAL = 0;
+export const SHOT_TYPE1 = 1;
+export const SHOT_STEERABLE = 2;
+export const SHOT_TYPE2 = 3;
+export const SHOT_LASER = 4;
+
+export type WeaponDef = (typeof WEAPONS)[number];
+
+export const OPENLIERO_WEAPONS: readonly WeaponDef[] = WEAPONS;
+export const WEAPON_COUNT = WEAPONS.length;
+
+export function weaponById(id: number): WeaponDef {
+  return WEAPONS[id] ?? WEAPONS[0]!;
+}
+
+export function weaponIndexByName(name: string): number {
+  const i = WEAPON_TYPES.indexOf(name as (typeof WEAPON_TYPES)[number]);
+  return i >= 0 ? i : 0;
+}
+
+/** Default Liero loadout indices: shotgun, chaingun, rifle, bazooka, dirtball. */
+export const DEFAULT_LOADOUT_INDICES = [0, 1, 2, 3, 4] as const;
+
+export function computedLoadingTime(def: WeaponDef, loadingTimePct = 100): number {
+  let ret = (loadingTimePct * def.loadingTime) / 100;
+  if (ret === 0) ret = 1;
+  return ret | 0;
+}
+
+// Legacy aliases for tests / client
 export enum WeaponId {
-  Gauss = 0,
+  Shotgun = 0,
   Chaingun = 1,
-  Bazooka = 2,
-  Grenade = 3,
+  Rifle = 2,
+  Bazooka = 3,
   Dirtball = 4,
-}
-
-export enum ShotType {
-  Hitscan = 0,
-  Projectile = 1,
-  Lob = 2,
-  Dirt = 3,
-}
-
-export interface WeaponDef {
-  id: WeaponId;
-  name: string;
-  ammo: number;
-  delay: number;
-  speed: number;
-  gravity: number;
-  damage: number;
-  explodeRadius: number;
-  timeToExplo: number;
-  timeToExploV: number;
-  parts: number;
-  recoil: number;
-  shotType: ShotType;
-  detectDistance: number;
-  affectByWorm: boolean;
-  dirtRadius: number;
-}
-
-export const DEFAULT_WEAPONS: WeaponDef[] = [
-  {
-    id: WeaponId.Gauss,
-    name: "Gauss Gun",
-    ammo: 8,
-    delay: 25,
-    speed: 0,
-    gravity: 0,
-    damage: 45,
-    explodeRadius: 0,
-    timeToExplo: 0,
-    timeToExploV: 0,
-    parts: 1,
-    recoil: 12,
-    shotType: ShotType.Hitscan,
-    detectDistance: 200,
-    affectByWorm: false,
-    dirtRadius: 0,
-  },
-  {
-    id: WeaponId.Chaingun,
-    name: "Chaingun",
-    ammo: 200,
-    delay: 2,
-    speed: 280,
-    gravity: 0,
-    damage: 8,
-    explodeRadius: 0,
-    timeToExplo: 0,
-    timeToExploV: 0,
-    parts: 1,
-    recoil: 3,
-    shotType: ShotType.Projectile,
-    detectDistance: 8,
-    affectByWorm: true,
-    dirtRadius: 0,
-  },
-  {
-    id: WeaponId.Bazooka,
-    name: "Bazooka",
-    ammo: 5,
-    delay: 40,
-    speed: 180,
-    gravity: 80,
-    damage: 0,
-    explodeRadius: 18,
-    timeToExplo: 0,
-    timeToExploV: 0,
-    parts: 1,
-    recoil: 35,
-    shotType: ShotType.Projectile,
-    detectDistance: 10,
-    affectByWorm: true,
-    dirtRadius: 0,
-  },
-  {
-    id: WeaponId.Grenade,
-    name: "Grenade",
-    ammo: 4,
-    delay: 50,
-    speed: 140,
-    gravity: 120,
-    damage: 0,
-    explodeRadius: 22,
-    timeToExplo: 90,
-    timeToExploV: 15,
-    parts: 1,
-    recoil: 20,
-    shotType: ShotType.Lob,
-    detectDistance: 8,
-    affectByWorm: true,
-    dirtRadius: 0,
-  },
-  {
-    id: WeaponId.Dirtball,
-    name: "Dirtball",
-    ammo: 12,
-    delay: 20,
-    speed: 200,
-    gravity: 100,
-    damage: 0,
-    explodeRadius: 0,
-    timeToExplo: 0,
-    timeToExploV: 0,
-    parts: 1,
-    recoil: 8,
-    shotType: ShotType.Dirt,
-    detectDistance: 6,
-    affectByWorm: true,
-    dirtRadius: 14,
-  },
-];
-
-export function weaponBySlot(loadout: readonly WeaponId[], slot: number): WeaponDef {
-  const id = loadout[slot] ?? DEFAULT_WEAPONS[slot].id;
-  return DEFAULT_WEAPONS[id];
+  Grenade = 10,
+  GaussGun = 39,
 }

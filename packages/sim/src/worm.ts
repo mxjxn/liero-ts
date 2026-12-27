@@ -3,7 +3,6 @@ import type { Fixed, FixedVec2 } from "./fixed.js";
 import { absFixed, ftoi, fvec, itof } from "./fixed.js";
 import { edgePressed, inputBit } from "./input.js";
 import type { WeaponDef } from "./weapons.js";
-import { WeaponId } from "./weapons.js";
 import type { Terrain } from "./terrain.js";
 
 export interface NinjaRope {
@@ -49,8 +48,9 @@ export interface WormState {
   keyChangePressed: boolean;
 
   currentWeapon: number;
+  currentFrame: number;
   weapons: WormWeaponSlot[];
-  loadout: WeaponId[];
+  loadout: number[];
 
   controlCur: number;
   controlPrev: number;
@@ -62,7 +62,7 @@ export interface WormState {
   color: number;
 }
 
-export function createWorm(slot: number, team: number, color: number, loadout: WeaponId[]): WormState {
+export function createWorm(slot: number, team: number, color: number, loadout: number[]): WormState {
   const weapons: WormWeaponSlot[] = loadout.map((wid) => ({
     weaponIndex: wid,
     ammo: 0,
@@ -92,6 +92,7 @@ export function createWorm(slot: number, team: number, color: number, loadout: W
     ableToDig: true,
     keyChangePressed: false,
     currentWeapon: 0,
+    currentFrame: 0,
     weapons,
     loadout: [...loadout],
     controlCur: 0,
@@ -216,9 +217,9 @@ export function wormBodyHit(w: WormState, px: number, py: number, dist: number):
   return Math.abs(dx) <= 8 + dist && Math.abs(dy) <= 10 + dist;
 }
 
-export function initWormWeapons(w: WormState, defs: WeaponDef[]): void {
+export function initWormWeapons(w: WormState, defs: readonly WeaponDef[]): void {
   for (let i = 0; i < w.weapons.length; i++) {
-    const def = defs[w.weapons[i].weaponIndex];
+    const def = defs[w.weapons[i]!.weaponIndex] ?? defs[0]!;
     w.weapons[i].ammo = def.ammo;
     w.weapons[i].delayLeft = 0;
     w.weapons[i].loadingLeft = 0;

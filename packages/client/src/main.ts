@@ -124,7 +124,7 @@ function drawProjectiles(): void {
   for (const s of state.sobjects) {
     if (!s.active) continue;
     ctx.beginPath();
-    ctx.arc(s.x * scale, s.y * scale, s.radius * scale, 0, Math.PI * 2);
+    ctx.arc((s.x + 8) * scale, (s.y + 8) * scale, 12 * scale, 0, Math.PI * 2);
     ctx.fill();
   }
 }

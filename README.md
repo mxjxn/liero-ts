@@ -35,11 +35,22 @@ Open the URL Vite prints (default `http://localhost:5173`).
 npm run build
 ```
 
+## Import OpenLiero TC data
+
+Weapon stats, dirt textures, worm hit masks, and sprites are generated from an [OpenLiero](https://github.com/openliero/openliero) checkout (BSD-2-Clause):
+
+```bash
+git clone --depth 1 https://github.com/openliero/openliero.git /tmp/openliero
+npm run import-data -- /tmp/openliero
+```
+
+Default path if omitted is `/tmp/openliero`.
+
 ## Simulation contract (for future rollback)
 
 - **Tick rate:** 70 Hz
 - **Math:** 16.16 fixed point, 128-entry cos/sin table, MT19937 RNG
-- **Input:** one byte per player per tick (7 bits_used)
+- **Input:** one byte per player per tick (7 bits used)
 - **Map:** 504×350 material index grid
 - **Snapshots:** `saveSnapshot` / `loadSnapshot` on full state
 - **Checksum:** `computeChecksum` after each tick
@@ -53,17 +64,19 @@ npm run build
 - Worm collision (reaction points), gravity, friction, bounce thresholds
 - Aim acceleration / friction and facing flip
 - Ninja rope throw, attach, force model (`ninjarope.cpp`)
-- Input bit layout and processing order inspired by `ProcessFrame`
+- **40 weapons** and **special-object explosions** from imported TC `.cfg` + `large.tga`
+- **Random level generator** (`Level::GenerateRandom` / dirt pattern / shadows)
+- **Worm hit tests** via palette sprite bitmasks (`large.tga` frames 80–100)
+- Dirt destruction/placement via `drawDirtEffect` and stone blits
 
-**Approximate or simplified**
+**Approximate or not yet ported**
 
-- **Weapons:** five starter weapons (Gauss, Chaingun, Bazooka, Grenade, Dirtball) — not full 40-weapon TC
-- **Hit detection:** worm AABB vs full sprite bitmask
-- **Map:** procedural dirt caves, not Liero random level generator
-- **Objects:** reduced pool sizes; no blood/gibs/bonuses/CTF/tag modes yet
-- **Teams:** slots carry `team`; no team damage rules yet
-- **Mods:** `WeaponDef` table is internal; no TC loader
+- Splinter/chains, object trails, shells, blood/gibs/nobjects, bonuses
+- Full `WObject::Process` edge cases (some shot types may differ slightly)
+- Laser weapons processed in a simplified multi-step loop
+- Teams: slots carry `team`; no team damage rules yet
+- Audio, menus, CTF/tag modes, mod hot-loading
 
 ## License
 
-Game code in this repo is new. OpenLiero (BSD-2-Clause) was used as a behavioral reference only; no assets from original Liero are included.
+Game code in this repo is new. OpenLiero (BSD-2-Clause) is used as a behavioral reference and as the source for generated numeric/gameplay data in `packages/sim/src/data/generated.ts`; no binary assets are shipped in the repo beyond that generated TypeScript. Original Liero assets remain under their own licenses.

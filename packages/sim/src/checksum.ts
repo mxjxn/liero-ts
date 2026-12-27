@@ -44,7 +44,11 @@ export function computeChecksum(state: GameState): number {
     if (!o.active) continue;
     h = mix(h, ftoiObj(o.pos.x));
     h = mix(h, ftoiObj(o.pos.y));
-    h = mix(h, o.fuse);
+    h = mix(h, ftoiObj(o.vel.x));
+    h = mix(h, ftoiObj(o.vel.y));
+    h = mix(h, o.weaponId);
+    h = mix(h, o.timeLeft);
+    h = mix(h, o.curFrame);
   }
 
   for (const s of state.sobjects) {

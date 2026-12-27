@@ -46,7 +46,18 @@ describe("determinism", () => {
     const state = createMatch({
       ...baseConfig,
       players: [
-        { slot: 0, team: 0, color: 0xff0000, loadout: [WeaponId.Bazooka, WeaponId.Gauss, WeaponId.Grenade, WeaponId.Dirtball, WeaponId.Chaingun] },
+        {
+          slot: 0,
+          team: 0,
+          color: 0xff0000,
+          loadout: [
+            WeaponId.Bazooka,
+            WeaponId.Chaingun,
+            WeaponId.Rifle,
+            WeaponId.Grenade,
+            WeaponId.Dirtball,
+          ],
+        },
       ],
     });
     const inputs: Uint8Array[] = [];

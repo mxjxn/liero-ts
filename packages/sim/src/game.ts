@@ -1,24 +1,9 @@
 import { computeChecksum } from "./checksum.js";
-import {
-  DISCONNECT_TICKS,
-  MAP_HEIGHT,
-  MAP_WIDTH,
-  MAX_SOBJECTS,
-  MAX_WOBJECTS,
-  C,
-} from "./constants.js";
+import { DISCONNECT_TICKS, MAP_HEIGHT, MAP_WIDTH, MAX_SOBJECTS, MAX_WOBJECTS, C } from "./constants.js";
+import { processSObjectTimers, spawnSObjectExplosion } from "./explosion.js";
 import { ftoi, fvec, fvecAdd, itof } from "./fixed.js";
-import { generateDirtMap } from "./mapgen.js";
-import { BG_MATERIAL, DIRT_MATERIAL, isRock } from "./material.js";
-import { createRng, rand, type RngState } from "./rng.js";
-import {
-  allocPool,
-  createSObjectPool,
-  createWObjectPool,
-  WObjKind,
-  type SObject,
-  type WObject,
-} from "./objects.js";
+import { generateRandomLevel } from "./level-random.js";
+import { createSObjectPool, createWObjectPool, type SObject, type WObject } from "./objects.js";
 import { processNinjaRopeSim, processNinjaRopeTasks } from "./rope.js";
 import { Terrain } from "./terrain.js";
 import { cosSinTable } from "./trig.js";
@@ -31,22 +16,26 @@ import {
   pressedOnce,
   processWormPhysics,
   wormCanAct,
-  wormBodyHit,
   applyWormInputEdges,
   type WormState,
 } from "./worm.js";
+import { updateWormFrame } from "./worm-hit.js";
 import {
-  DEFAULT_WEAPONS,
-  ShotType,
-  WeaponId,
+  computedLoadingTime,
+  DEFAULT_LOADOUT_INDICES,
+  OPENLIERO_WEAPONS,
+  SHOT_LASER,
+  weaponById,
   type WeaponDef,
 } from "./weapons.js";
+import { createRng, type RngState } from "./rng.js";
+import { fireWeaponProjectile, processAllWObjects, type ProjectileSimContext } from "./wobject-process.js";
 
 export interface PlayerConfig {
   slot: number;
   team: number;
   color: number;
-  loadout?: WeaponId[];
+  loadout?: number[];
 }
 
 export interface MatchConfig {
@@ -68,28 +57,21 @@ export interface GameState {
   worms: WormState[];
   wobjects: WObject[];
   sobjects: SObject[];
-  weapons: WeaponDef[];
 }
 
-const DEFAULT_LOADOUT: WeaponId[] = [
-  WeaponId.Gauss,
-  WeaponId.Chaingun,
-  WeaponId.Bazooka,
-  WeaponId.Grenade,
-  WeaponId.Dirtball,
-];
+const DEFAULT_LOADOUT: number[] = [...DEFAULT_LOADOUT_INDICES];
 
 export function createMatch(config: MatchConfig): GameState {
   const rng = createRng(config.seed >>> 0);
   const terrain = new Terrain();
-  generateDirtMap(terrain, rng);
+  generateRandomLevel(terrain, rng);
   terrain.dirtyList = [];
 
   const worms = config.players.map((p) => {
     const loadout = p.loadout ?? DEFAULT_LOADOUT;
     const w = createWorm(p.slot, p.team, p.color, loadout);
     w.pos = fvec(itof(80 + p.slot * 60), itof(60));
-    initWormWeapons(w, DEFAULT_WEAPONS);
+    initWormWeapons(w, OPENLIERO_WEAPONS);
     return w;
   });
 
@@ -100,7 +82,6 @@ export function createMatch(config: MatchConfig): GameState {
     worms,
     wobjects: createWObjectPool(MAX_WOBJECTS),
     sobjects: createSObjectPool(MAX_SOBJECTS),
-    weapons: DEFAULT_WEAPONS,
   };
 }
 
@@ -113,68 +94,6 @@ export function setPlayerConnected(state: GameState, slot: number, connected: bo
   } else if (!connected && w.connected) {
     w.connected = false;
     w.disconnectCountdown = DISCONNECT_TICKS;
-  }
-}
-
-function spawnExplosion(state: GameState, x: number, y: number, radius: number, ownerSlot: number): void {
-  const s = allocPool(state.sobjects);
-  if (s) {
-    s.x = x;
-    s.y = y;
-    s.radius = radius;
-    s.timer = 8;
-    s.ownerSlot = ownerSlot;
-  }
-  destroyTerrainCircle(state, x, y, radius);
-  damageWormsInRadius(state, x, y, radius, ownerSlot, radius * 3);
-}
-
-function destroyTerrainCircle(state: GameState, cx: number, cy: number, r: number): void {
-  const r2 = r * r;
-  for (let y = cy - r; y <= cy + r; y++) {
-    for (let x = cx - r; x <= cx + r; x++) {
-      if ((x - cx) ** 2 + (y - cy) ** 2 <= r2) {
-        const m = state.terrain.get(x, y);
-        if (!isRock(m) && m !== BG_MATERIAL) {
-          state.terrain.setPixel(x, y, BG_MATERIAL);
-        } else if (!isRock(m)) {
-          state.terrain.setPixel(x, y, BG_MATERIAL);
-        }
-      }
-    }
-  }
-}
-
-function placeDirtCircle(state: GameState, cx: number, cy: number, r: number): void {
-  const r2 = r * r;
-  for (let y = cy - r; y <= cy + r; y++) {
-    for (let x = cx - r; x <= cx + r; x++) {
-      if ((x - cx) ** 2 + (y - cy) ** 2 <= r2 && state.terrain.isBg(x, y)) {
-        state.terrain.setPixel(x, y, DIRT_MATERIAL);
-      }
-    }
-  }
-}
-
-function damageWormsInRadius(
-  state: GameState,
-  cx: number,
-  cy: number,
-  radius: number,
-  bySlot: number,
-  maxDamage: number,
-): void {
-  for (const w of state.worms) {
-    if (!w.visible) continue;
-    const wx = ftoi(w.pos.x);
-    const wy = ftoi(w.pos.y);
-    const dx = wx - cx;
-    const dy = wy - cy;
-    const dist = Math.sqrt(dx * dx + dy * dy);
-    if (dist <= radius + 10) {
-      const dmg = Math.max(1, Math.round(maxDamage * (1 - dist / (radius + 12))));
-      applyDamage(state, w, dmg, bySlot);
-    }
   }
 }
 
@@ -193,8 +112,23 @@ function killWorm(state: GameState, w: WormState, bySlot: number): void {
   w.killedTimer = C.KilledTimerInitial;
   w.health = w.maxHealth;
   if (bySlot >= 0 && bySlot !== w.slot) {
-    state.worms[bySlot].kills += 1;
+    state.worms[bySlot]!.kills += 1;
   }
+}
+
+function projectileCtx(state: GameState): ProjectileSimContext {
+  return {
+    tick: state.tick,
+    rng: state.rng,
+    terrain: state.terrain,
+    worms: state.worms,
+    wobjects: state.wobjects,
+    onDamage: (worm, amount, bySlot) => applyDamage(state, worm, amount, bySlot),
+    spawnExplosion: (typeId, x, y, ownerSlot) =>
+      spawnSObjectExplosion(state, typeId, x, y, ownerSlot, (worm, amount, bySlot) =>
+        applyDamage(state, worm, amount, bySlot),
+      ),
+  };
 }
 
 function processDisconnects(state: GameState): void {
@@ -216,6 +150,8 @@ function wormInputActive(w: WormState): boolean {
 }
 
 function processWorm(state: GameState, w: WormState, events: SimEvent[]): void {
+  updateWormFrame(w, state.tick);
+
   if (!wormInputActive(w) && w.visible) {
     if (w.killedTimer > 0) w.killedTimer--;
     if (w.killedTimer <= 0 && w.lives > 0) {
@@ -246,14 +182,16 @@ function processWorm(state: GameState, w: WormState, events: SimEvent[]): void {
   processAiming(w);
   processWeaponTimers(w);
 
-  const def = DEFAULT_WEAPONS[w.weapons[w.currentWeapon].weaponIndex];
-  const slot = w.weapons[w.currentWeapon];
+  const weaponIndex = w.weapons[w.currentWeapon]!.weaponIndex;
+  const def = weaponById(weaponIndex);
+  const slot = w.weapons[w.currentWeapon]!;
   if (
     wormInputActive(w) &&
     pressed(w, Input.Fire) &&
     !pressed(w, Input.Change) &&
     slot.loadingLeft <= 0 &&
-    slot.delayLeft <= 0
+    slot.delayLeft <= 0 &&
+    slot.ammo > 0
   ) {
     fireWeapon(state, w, def, events);
   }
@@ -362,9 +300,9 @@ function processWeaponChange(w: WormState): void {
 function processWeaponTimers(w: WormState): void {
   for (const ws of w.weapons) {
     if (ws.delayLeft > 0) ws.delayLeft--;
-    const def = DEFAULT_WEAPONS[ws.weaponIndex];
+    const def = weaponById(ws.weaponIndex);
     if (ws.ammo <= 0 && ws.loadingLeft <= 0) {
-      ws.loadingLeft = def.delay * 3;
+      ws.loadingLeft = computedLoadingTime(def);
       ws.ammo = def.ammo;
     }
     if (ws.loadingLeft > 0) ws.loadingLeft--;
@@ -372,158 +310,41 @@ function processWeaponTimers(w: WormState): void {
 }
 
 function fireWeapon(state: GameState, w: WormState, def: WeaponDef, events: SimEvent[]): void {
-  const ws = w.weapons[w.currentWeapon];
+  const ws = w.weapons[w.currentWeapon]!;
   ws.ammo--;
   ws.delayLeft = def.delay;
 
   const ang = ftoi(w.aimingAngle) & 127;
-  const dir = cosSinTable[ang];
+  const dir = cosSinTable[ang]!;
   let speed = def.speed;
-  let firingVel = fvec(0, 0);
+  let wormVel = w.vel;
   if (def.affectByWorm) {
-    speed = Math.max(speed, 100);
-    firingVel = fvec((w.vel.x * 100) / speed, (w.vel.y * 100) / speed);
+    if (speed < 100) speed = 100;
+    wormVel = {
+      x: Math.imul(w.vel.x, 100) / speed,
+      y: Math.imul(w.vel.y, 100) / speed,
+    };
   }
 
   const muzzle = fvecAdd(
-    fvecAdd(fvec(dir.x * (def.detectDistance + 5), dir.y * (def.detectDistance + 5)), w.pos),
+    fvecAdd(
+      fvec(Math.imul(dir.x, def.detectDistance + 5), Math.imul(dir.y, def.detectDistance + 5)),
+      w.pos,
+    ),
     fvec(0, -itof(1)),
   );
 
   w.vel.x = (w.vel.x - Math.imul(dir.x, def.recoil) / 100) | 0;
   w.vel.y = (w.vel.y - Math.imul(dir.y, def.recoil) / 100) | 0;
 
-  if (def.shotType === ShotType.Hitscan) {
-    hitscan(state, w, def, muzzle, dir, events);
-  } else {
-    for (let i = 0; i < def.parts; i++) {
-      spawnProjectile(state, w, def, muzzle, dir, speed, firingVel);
-    }
+  const ctx = projectileCtx(state);
+  fireWeaponProjectile(ctx, def, ang, wormVel, speed, muzzle, w.slot);
+
+  if (def.shotType === SHOT_LASER) {
+    processAllWObjects(ctx);
   }
+
   events.push({ type: "fire", slot: w.slot, x: ftoi(muzzle.x), y: ftoi(muzzle.y) });
-}
-
-function hitscan(
-  state: GameState,
-  w: WormState,
-  def: WeaponDef,
-  start: { x: number; y: number },
-  dir: { x: number; y: number },
-  _events: SimEvent[],
-): void {
-  let px = start.x;
-  let py = start.y;
-  for (let step = 0; step < 400; step++) {
-    px += dir.x >> 12;
-    py += dir.y >> 12;
-    const ix = ftoi(px);
-    const iy = ftoi(py);
-    if (ix < 0 || iy < 0 || ix >= MAP_WIDTH || iy >= MAP_HEIGHT) break;
-    if (!state.terrain.isBg(ix, iy)) break;
-    for (const other of state.worms) {
-      if (other.slot !== w.slot && wormBodyHit(other, ix, iy, 0)) {
-        applyDamage(state, other, def.damage, w.slot);
-        return;
-      }
-    }
-  }
-}
-
-function spawnProjectile(
-  state: GameState,
-  w: WormState,
-  def: WeaponDef,
-  muzzle: { x: number; y: number },
-  dir: { x: number; y: number },
-  speed: number,
-  wormVel: { x: number; y: number },
-): void {
-  const obj = allocPool(state.wobjects);
-  if (!obj) return;
-  obj.active = true;
-  obj.ownerSlot = w.slot;
-  obj.weaponId = def.id;
-  obj.pos = { x: muzzle.x, y: muzzle.y };
-  const vx = ((dir.x / 65536) * speed + ftoi(wormVel.x)) | 0;
-  const vy = ((dir.y / 65536) * speed + ftoi(wormVel.y)) | 0;
-  obj.vel = { x: itof(vx), y: itof(vy) };
-  obj.angle = ftoi(w.aimingAngle);
-  obj.damage = def.damage;
-  obj.explodeRadius = def.explodeRadius;
-  obj.dirtRadius = def.dirtRadius;
-  obj.fuse = def.timeToExplo > 0 ? def.timeToExplo + (rand(state.rng, def.timeToExploV) | 0) : 0;
-  obj.kind =
-    def.shotType === ShotType.Dirt
-      ? WObjKind.Dirtball
-      : def.shotType === ShotType.Lob
-        ? WObjKind.Grenade
-        : def.explodeRadius > 0
-          ? WObjKind.Rocket
-          : WObjKind.Bullet;
-}
-
-function processWObjects(state: GameState, events: SimEvent[]): void {
-  for (const obj of state.wobjects) {
-    if (!obj.active) continue;
-    const def = DEFAULT_WEAPONS[obj.weaponId];
-    obj.vel.y = (obj.vel.y + itof(def.gravity)) | 0;
-    obj.pos = fvecAdd(obj.pos, obj.vel);
-
-    const ix = ftoi(obj.pos.x);
-    const iy = ftoi(obj.pos.y);
-
-    if (obj.fuse > 0) {
-      obj.fuse--;
-      if (obj.fuse <= 0) {
-        detonateObject(state, obj, events);
-        continue;
-      }
-    }
-
-    let hit = false;
-    if (ix < 0 || iy < 0 || ix >= MAP_WIDTH || iy >= MAP_HEIGHT) {
-      hit = obj.kind !== WObjKind.Bullet;
-    } else if (!state.terrain.isBg(ix, iy)) {
-      hit = true;
-    } else {
-      for (const w of state.worms) {
-        if (wormBodyHit(w, ix, iy, 2)) {
-          if (obj.kind === WObjKind.Bullet) {
-            applyDamage(state, w, obj.damage, obj.ownerSlot);
-            obj.active = false;
-          } else {
-            hit = true;
-          }
-          break;
-        }
-      }
-    }
-
-    if (hit) {
-      detonateObject(state, obj, events);
-    }
-  }
-}
-
-function detonateObject(state: GameState, obj: WObject, events: SimEvent[]): void {
-  const ix = ftoi(obj.pos.x);
-  const iy = ftoi(obj.pos.y);
-  if (obj.kind === WObjKind.Dirtball) {
-    placeDirtCircle(state, ix, iy, obj.dirtRadius);
-    events.push({ type: "dirt", x: ix, y: iy });
-  } else if (obj.explodeRadius > 0) {
-    spawnExplosion(state, ix, iy, obj.explodeRadius, obj.ownerSlot);
-    events.push({ type: "explode", x: ix, y: iy });
-  }
-  obj.active = false;
-}
-
-function processSObjects(state: GameState): void {
-  for (const s of state.sobjects) {
-    if (!s.active) continue;
-    s.timer--;
-    if (s.timer <= 0) s.active = false;
-  }
 }
 
 export interface TickResult {
@@ -545,8 +366,8 @@ export function tick(state: GameState, inputs: Uint8Array): TickResult {
   }
 
   processDisconnects(state);
-  processWObjects(state, events);
-  processSObjects(state);
+  processAllWObjects(projectileCtx(state));
+  processSObjectTimers(state);
 
   state.tick++;
 

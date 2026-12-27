@@ -10,3 +10,6 @@ export * from "./game.js";
 export * from "./snapshot.js";
 export * from "./checksum.js";
 export * from "./mapgen.js";
+export * from "./level-random.js";
+export * from "./worm-hit.js";
+export { OPENLIERO_WEAPONS, WEAPON_COUNT, weaponById } from "./weapons.js";

@@ -1,40 +1,26 @@
 import type { FixedVec2 } from "./fixed.js";
-import type { WeaponId } from "./weapons.js";
-
-export enum WObjKind {
-  Bullet = 0,
-  Rocket = 1,
-  Grenade = 2,
-  Dirtball = 3,
-}
 
 export interface WObject {
   active: boolean;
-  kind: WObjKind;
-  weaponId: WeaponId;
+  weaponId: number;
   ownerSlot: number;
   pos: FixedVec2;
   vel: FixedVec2;
-  angle: number;
-  fuse: number;
-  dirtRadius: number;
-  explodeRadius: number;
-  damage: number;
+  curFrame: number;
+  timeLeft: number;
+  hasHit: boolean;
 }
 
 export function createWObjectPool(size: number): WObject[] {
   return Array.from({ length: size }, () => ({
     active: false,
-    kind: WObjKind.Bullet,
     weaponId: 0,
     ownerSlot: 0,
     pos: { x: 0, y: 0 },
     vel: { x: 0, y: 0 },
-    angle: 0,
-    fuse: 0,
-    dirtRadius: 0,
-    explodeRadius: 0,
-    damage: 0,
+    curFrame: 0,
+    timeLeft: 0,
+    hasHit: false,
   }));
 }
 
@@ -42,7 +28,7 @@ export interface SObject {
   active: boolean;
   x: number;
   y: number;
-  radius: number;
+  typeId: number;
   timer: number;
   ownerSlot: number;
 }
@@ -52,7 +38,7 @@ export function createSObjectPool(size: number): SObject[] {
     active: false,
     x: 0,
     y: 0,
-    radius: 0,
+    typeId: -1,
     timer: 0,
     ownerSlot: -1,
   }));

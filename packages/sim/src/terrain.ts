@@ -4,7 +4,7 @@ import { isBackground, matFlags, MatFlag } from "./material.js";
 export class Terrain {
   readonly width = MAP_WIDTH;
   readonly height = MAP_HEIGHT;
-  readonly cells: Uint8Array;
+  cells: Uint8Array;
   dirtyList: number[] = [];
 
   constructor(cells?: Uint8Array) {

@@ -68,6 +68,7 @@ function serializeWorm(w: WormState): SerializedWorm {
   flags[12] = nr.out ? 1 : 0;
   flags[13] = nr.attached ? 1 : 0;
   flags[14] = nr.anchorSlot & 0xff;
+  flags[15] = w.currentFrame & 0xff;
 
   return {
     data,
@@ -119,6 +120,7 @@ function deserializeWorm(s: SerializedWorm, target: WormState): void {
   nr.out = s.flags[12] === 1;
   nr.attached = s.flags[13] === 1;
   nr.anchorSlot = s.flags[14];
+  target.currentFrame = s.flags[15] ?? 0;
   target.reacts.set(s.reacts);
 }
 

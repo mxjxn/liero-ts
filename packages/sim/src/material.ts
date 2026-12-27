@@ -1,31 +1,24 @@
 /** Material flags (OpenLiero Material). */
 
+import { MATERIAL_RAW } from "./data/generated.js";
+
 export const MatFlag = {
   Dirt: 1 << 0,
   Dirt2: 1 << 1,
   Rock: 1 << 2,
   Background: 1 << 3,
-  WormM: 1 << 4,
+  SeeShadow: 1 << 4,
+  WormM: 1 << 5,
 } as const;
 
 export const BG_MATERIAL = 9;
 export const DIRT_MATERIAL = 1;
 export const ROCK_MATERIAL = 4;
 
-/** Default palette index -> flags (from tc.cfg materials array, simplified). */
 export const MATERIAL_FLAGS: Uint16Array = (() => {
-  const raw = [
-    0, 9, 10, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1, 1, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4,
-    32, 32, 32, 32, 32, 32, 32, 32, 32, 0,
-  ];
   const flags = new Uint16Array(256);
-  for (let i = 0; i < raw.length; i++) {
-    flags[i] = raw[i];
-  }
-  for (let i = 0; i < 256; i++) {
-    if (flags[i] & 9) flags[i] |= MatFlag.Background;
-    if (flags[i] & 1) flags[i] |= MatFlag.Dirt;
-    if (flags[i] & 4) flags[i] |= MatFlag.Rock;
+  for (let i = 0; i < MATERIAL_RAW.length; i++) {
+    flags[i] = MATERIAL_RAW[i]!;
   }
   return flags;
 })();
@@ -50,6 +43,22 @@ export function isRock(index: number): boolean {
 export function isDirtOrRock(index: number): boolean {
   const f = matFlags(index);
   return (f & (MatFlag.Dirt | MatFlag.Dirt2 | MatFlag.Rock)) !== 0;
+}
+
+export function isWormMaterial(index: number): boolean {
+  return (matFlags(index) & MatFlag.WormM) !== 0;
+}
+
+export function anyDirt(flags: number): boolean {
+  return (flags & (MatFlag.Dirt | MatFlag.Dirt2)) !== 0;
+}
+
+export function dirtBack(flags: number): boolean {
+  return (flags & (MatFlag.Dirt | MatFlag.Dirt2 | MatFlag.Background)) !== 0;
+}
+
+export function seeShadow(flags: number): boolean {
+  return (flags & MatFlag.SeeShadow) !== 0;
 }
 
 export function materialColor(index: number): number {
