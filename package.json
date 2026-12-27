@@ -5,9 +5,11 @@
     "packages/*"
   ],
   "scripts": {
-    "build": "npm run build -w @liero/sim && npm run build -w @liero/client",
-    "test": "npm run test -w @liero/sim",
+    "build": "npm run build -w @liero/sim && npm run build -w @liero/protocol && npm run build -w @liero/lobby && npm run build -w @liero/client",
+    "test": "npm run test -w @liero/sim && npm run test -w @liero/protocol && npm run test -w @liero/lobby",
     "dev": "npm run dev -w @liero/client",
+    "dev:lobby": "npm run dev -w @liero/server",
+    "dev:online": "npm run dev:lobby & npm run dev -w @liero/client",
     "import-data": "node tools/import-openliero.mjs"
   },
   "devDependencies": {

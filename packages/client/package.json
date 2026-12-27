@@ -9,6 +9,7 @@
     "preview": "vite preview"
   },
   "dependencies": {
+    "@liero/protocol": "*",
     "@liero/sim": "*"
   },
   "devDependencies": {
