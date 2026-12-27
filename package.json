@@ -1,0 +1,16 @@
+{
+  "name": "liero-ts",
+  "private": true,
+  "workspaces": [
+    "packages/*"
+  ],
+  "scripts": {
+    "build": "npm run build -w @liero/sim && npm run build -w @liero/client",
+    "test": "npm run test -w @liero/sim",
+    "dev": "npm run dev -w @liero/client"
+  },
+  "devDependencies": {
+    "typescript": "^5.7.2",
+    "vitest": "^2.1.8"
+  }
+}
